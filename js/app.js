@@ -64,7 +64,7 @@
   const PH_DESKTOP = el.input.placeholder, PH_CELULAR = "Cole ou anexe o documento";
   // Com letras muito grandes no celular sobra pouco espaço: usa o texto mais curto
   const PLACEHOLDER_ATUAL = () => {
-    if (state.limite.explicado && MODO !== "atendente") return state.limite.pergunta ? "Pergunta já feita" : (mqCelular.matches ? "Sua pergunta" : "Faça uma pergunta (só uma)");
+    if (state.limite.explicado && MODO !== "atendente") return state.limite.pergunta ? "Pergunta já feita" : (mqCelular.matches ? "Digite sua dúvida" : "Digite sua dúvida sobre a explicação");
     if (!mqCelular.matches) return PH_DESKTOP;
     const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--zoom")) || 1;
     return (z > 1.2 || window.innerWidth <= 380) ? "Cole aqui" : PH_CELULAR;   // telas muito estreitas: texto mais curto
@@ -129,6 +129,34 @@
     if (fim) fim.hidden = !fechou;
     document.body.classList.toggle("conversa-encerrada", fechou);
   }
+  // Aviso curto logo acima da caixa: explica por que algo não foi enviado
+  let timerDica = null;
+  function dicaEnvio(texto) {
+    const d = $("dicaEnvio");
+    if (!d) { showBanner(texto); return; }
+    d.textContent = texto || "";
+    d.hidden = !texto;
+    clearTimeout(timerDica);
+    if (texto) timerDica = setTimeout(() => { d.hidden = true; }, 9000);
+  }
+  const semAcentoMin = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  // "Entendi", "obrigado", "ok"... não são perguntas: não gastam a única pergunta (mesma lista da função "chat")
+  const PALAVRAS_RETORNO = new Set("entendi entendido compreendi ok okay obrigado obrigada brigado obg valeu vlw certo beleza blz show otimo otima bom boa legal perfeito sim ta tudo bem muito agradeco grato grata ajudou me consegui entender agora ate mais logo tchau oi ola dia tarde noite deu so isso foi esclarecido claro ficou tranquilo nada de".split(" "));
+  function ehSoRetorno(texto) {
+    if (texto.includes("?")) return false;
+    const t = semAcentoMin(texto);
+    if (!t || /^nao( muito)? obrigad[oa]$/.test(t)) return true;
+    const p = t.split(" ");
+    return p.length <= 8 && p.every((w) => PALAVRAS_RETORNO.has(w));
+  }
+  // "Não entendi" (sem dizer o quê) é um pedido para explicar mais simples
+  function pedeMaisSimples(texto) {
+    const t = semAcentoMin(texto);
+    if (!/\bnao (entendi|compreendi|entendo)\b|\bmais simples\b/.test(t)) return false;
+    const soisso = new Set("nao entendi compreendi entendo nada direito bem muito ainda mais simples explica explique explicar de novo pode por favor me".split(" "));
+    return t.split(" ").every((w) => soisso.has(w));
+  }
+
   // Descobre o que já foi usado nesta conversa (só conta o que teve resposta)
   function calcularLimite(msgs) {
     zerarLimite();
@@ -322,6 +350,7 @@
   function newConv() {
     setCurrent(null);
     zerarLimite();
+    dicaEnvio("");
     setReadonly(false);
     limparThumbs();
     state.pending = [];
@@ -337,6 +366,7 @@
   async function openConv(id) {
     setCurrent(id);
     zerarLimite();
+    dicaEnvio("");
     closeMenu();
     const conv = state.convs.find((c) => c.id === id);
     el.topTitle.textContent = conv ? conv.title : "Conversa";
@@ -895,12 +925,23 @@
     if (MODO !== "atendente") {
       const l = state.limite;
       if (!l.explicado && !state.pending.length && content.length < MIN_TEXTO_DOC) {
-        showBanner("Para começar, envie o documento (foto ou arquivo) ou cole aqui o texto dele.");
+        dicaEnvio("Para começar, envie o documento (foto ou arquivo) ou cole aqui o texto dele.");
         return;
       }
       if (l.explicado && !acao) {
         if (l.pergunta) return;
-        if (content.length > MAX_PERGUNTA) { showBanner(`Sua pergunta deve ter até ${MAX_PERGUNTA} letras.`); return; }
+        if (pedeMaisSimples(content) && !l.simples) { el.input.value = ""; autoGrow(); dicaEnvio(""); return send({ acao: "simples" }); }
+        if (pedeMaisSimples(content)) {   // o "mais simples" já foi usado
+          dicaEnvio("Escreva o que você não entendeu (exemplo: \"não entendi o prazo\"). Sua pergunta continua disponível.");
+          return;
+        }
+        if (ehSoRetorno(content)) {
+          el.input.value = ""; autoGrow();
+          dicaEnvio("Que bom! Isso não foi enviado, e sua pergunta continua disponível. Se a dúvida persistir, entre em contato com a SEATE.");
+          return;
+        }
+        if (content.length < 8) { dicaEnvio("Escreva sua dúvida com um pouco mais de detalhes."); return; }
+        if (content.length > MAX_PERGUNTA) { dicaEnvio(`Sua pergunta deve ter até ${MAX_PERGUNTA} letras.`); return; }
       }
       if (acao && (!l.explicado || l.simples)) return;
     }
@@ -910,6 +951,7 @@
     }
     setBusy(true);
     showBanner("");
+    dicaEnvio("");
     if (state.pending.length) Envio.abrir();      // feedback imediato: o envio dos arquivos pode demorar
 
     let assistantWrap = null;

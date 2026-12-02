@@ -1384,3 +1384,6 @@ body.conversa-encerrada .composer, body.conversa-encerrada .files { display: non
 @media (max-width: 800px) { .encerrada { padding: 12px; gap: 10px; } .encerrada p { flex-basis: 100%; font-size: 14px; } .encerrada .btn { width: 100%; } }
 body.ja-explicado #btnAttach { display: none; }             /* outro documento = nova conversa */
 body.conversa-encerrada .msg-contato { display: none !important; }   /* o contato já está no quadro de encerramento */
+
+.dica-envio { max-width: 820px; margin: 0 auto 8px; padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); color: var(--text); font-size: 14px; line-height: 1.45; text-align: center; }
+.dica-envio[hidden] { display: none; }
