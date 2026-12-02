@@ -3,7 +3,7 @@
 // - Imagens: usa a cópia guardada e atualiza em segundo plano.
 // - NUNCA mexe em chamadas de dados (Supabase, funções, IA): essas sempre vão direto para a rede.
 // Para forçar a atualização do cache, aumente a VERSAO.
-const VERSAO = "entendai-v2";
+const VERSAO = "entendai-v3";
 const CACHE = VERSAO;
 
 const PRE_CACHE = [

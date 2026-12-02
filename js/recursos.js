@@ -4,7 +4,7 @@
 (() => {
   const App = window.EntendApp;
   if (!App) return;
-  const { MODO, sb, state, el, esc, showBanner, enviarTexto } = App;
+  const { MODO, sb, state, el, esc, showBanner } = App;
   const publico = MODO !== "atendente";
   const $ = (id) => document.getElementById(id);
 
@@ -654,30 +654,8 @@ Dúvidas? Atendimento da Justiça Federal no DF: (61) 3221-6600 · (61) 3221-660
   // =====================================================================
   // 8) Montagem do que aparece embaixo de cada resposta
   // =====================================================================
-  const MAIS_SIMPLES = ["Explicar mais simples", "Explique de novo de um jeito ainda mais simples, com frases bem curtas."];
-  const semAcentoR = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
-  // Sugestões "plano B" (quando a IA não mandou as dela): só o que ainda NÃO está na resposta
-  function sugestoesPorConteudo(texto) {
-    const t = semAcentoR(texto);
-    // só quando a resposta é a explicação de um documento (formato "Resumo em uma frase"); nada de sugestão solta
-    if (!/^#{1,3}\s*resumo em uma frase/mi.test(texto)) return [];
-    const chips = [];
-    if (!/prazo/.test(t)) chips.push(["Tem algum prazo?", "Existe algum prazo ou data importante neste documento?"]);
-    if (!/palavras dificeis|glossario/.test(t)) chips.push(["Palavras difíceis", "Explique as palavras difíceis que aparecem neste documento."]);
-    if (!/proximos passos|o que fazer|o que o documento indica/.test(t)) chips.push(["O que vem agora?", "O que o documento indica que vai acontecer ou que precisa ser feito agora?"]);
-    return chips;
-  }
-  // Monta as sugestões da resposta: as da IA (sobre o conteúdo) ou o plano B; "mais simples" só em respostas longas
-  function montarSugestoes(texto, sugestoesIA) {
-    let chips = (sugestoesIA && sugestoesIA.length)
-      ? sugestoesIA.map((q) => { const p = q.endsWith("?") ? q : q + "?"; return [p, p]; })
-      : sugestoesPorConteudo(texto);
-    if (texto.length > 900 && chips.length) chips = [MAIS_SIMPLES, ...chips];
-    return chips.slice(0, 4);
-  }
   const LINHA_CONTATO =
-    'Ficou com dúvida? Fale com o atendimento: <a href="tel:+556132216600">(61) 3221-6600</a> · <a href="tel:+556132216601">3221-6601</a> · <a href="mailto:seate.df@trf1.jus.br">seate.df@trf1.jus.br</a>';
+    'Se a dúvida persistir, entre em contato com a SEATE: <a href="tel:+556132216600">(61) 3221-6600</a> · <a href="tel:+556132216601">3221-6601</a> · <a href="mailto:seate.df@trf1.jus.br">seate.df@trf1.jus.br</a>';
 
   async function registrarAvaliacao(util, id, comentario) {
     if (!id) return;
@@ -709,24 +687,18 @@ Dúvidas? Atendimento da Justiça Federal no DF: (61) 3221-6600 · (61) 3221-660
 
     if (!publico) return;
 
-    // --- continuações no contexto desta resposta (só aparecem na última resposta, via CSS)
-    const chips = montarSugestoes(texto, sugestoesIA);
-    if (chips.length) {
-      const seguir = document.createElement("div");
-      seguir.className = "msg-seguir";
-      seguir.innerHTML = '<span class="msg-seguir-t">Você também pode perguntar:</span>';
-      const lista = document.createElement("div");
-      lista.className = "msg-seguir-lista";
-      chips.forEach(([rotulo, pergunta]) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.textContent = rotulo;
-        b.onclick = () => enviarTexto(pergunta);
-        lista.appendChild(b);
-      });
-      seguir.appendChild(lista);
-      wrap.appendChild(seguir);
-    }
+    // --- única continuação: explicar mais simples (só na última resposta, via CSS; some depois de usada)
+    const seguir = document.createElement("div");
+    seguir.className = "msg-seguir";
+    const lista = document.createElement("div");
+    lista.className = "msg-seguir-lista";
+    const btnSimples = document.createElement("button");
+    btnSimples.type = "button";
+    btnSimples.textContent = "Explicar mais simples";
+    btnSimples.onclick = () => App.explicarMaisSimples();
+    lista.appendChild(btnSimples);
+    seguir.appendChild(lista);
+    wrap.appendChild(seguir);
 
     // --- "Isso ajudou?"
     const av = document.createElement("div");
@@ -745,7 +717,7 @@ Dúvidas? Atendimento da Justiça Federal no DF: (61) 3221-6600 · (61) 3221-660
           '<small class="aval-aviso">Não escreva dados pessoais (CPF, número do processo, endereço).</small>' +
           '<div class="aval-botoes"><button type="button" class="aval-enviar">Enviar</button><button type="button" class="aval-pular">Agora não</button></div></div>';
         const txt = av.querySelector("textarea");
-        const encerrar = (msg) => { av.innerHTML = '<span>' + msg + ' Se precisar, fale com uma pessoa do atendimento, abaixo.</span>'; };
+        const encerrar = (msg) => { av.innerHTML = '<span>' + msg + ' Se a dúvida persistir, fale com a SEATE.</span>'; };
         av.querySelector(".aval-enviar").onclick = () => {
           const c = txt.value.trim();
           if (c) { registrarAvaliacao(false, id || wrap.dataset.id, c); encerrar("Obrigado pelo retorno, ele nos ajuda a melhorar."); }

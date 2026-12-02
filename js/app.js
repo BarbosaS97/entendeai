@@ -61,19 +61,20 @@
   const MODO = document.body.dataset.modo || "publico";
   // Texto do campo: versão curta no celular, para não ser cortado
   const mqCelular = window.matchMedia("(max-width: 800px)");
-  const PH_DESKTOP = el.input.placeholder, PH_CELULAR = "Escreva sua dúvida aqui";
+  const PH_DESKTOP = el.input.placeholder, PH_CELULAR = "Cole ou anexe o documento";
   // Com letras muito grandes no celular sobra pouco espaço: usa o texto mais curto
   const PLACEHOLDER_ATUAL = () => {
+    if (state.limite.explicado && MODO !== "atendente") return state.limite.pergunta ? "Pergunta já feita" : (mqCelular.matches ? "Sua pergunta" : "Faça uma pergunta (só uma)");
     if (!mqCelular.matches) return PH_DESKTOP;
     const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--zoom")) || 1;
-    return (z > 1.2 || window.innerWidth <= 380) ? "Escreva aqui" : PH_CELULAR;   // telas muito estreitas: texto mais curto
+    return (z > 1.2 || window.innerWidth <= 380) ? "Cole aqui" : PH_CELULAR;   // telas muito estreitas: texto mais curto
   };
+  const state = { user: null, convs: [], currentId: null, pending: [], busy: false, readonly: false, limite: { explicado: false, pergunta: false, simples: false } };
   el.input.placeholder = PLACEHOLDER_ATUAL();
   const atualizarPlaceholder = () => { if (!state.readonly) el.input.placeholder = PLACEHOLDER_ATUAL(); };
   mqCelular.addEventListener("change", atualizarPlaceholder);
   window.matchMedia("(max-width: 380px)").addEventListener("change", atualizarPlaceholder);
   document.addEventListener("entend:zoom", atualizarPlaceholder);
-  const state = { user: null, convs: [], currentId: null, pending: [], busy: false, readonly: false };
 
   // Chama uma Edge Function com a sessão atual
   async function callFn(nome, corpo) {
@@ -103,8 +104,39 @@
     el.btnAttach.disabled = b;
     const mic = $("btnMic"); if (mic) mic.disabled = b;
     document.body.classList.toggle("somente-leitura", b);
-    el.input.placeholder = b ? "Conversa somente leitura" : PLACEHOLDER_ATUAL();
-    el.btnSend.disabled = state.busy || b;
+    aplicarLimite();
+  }
+
+  // ---------- limites do chat público: 1 explicação + 1 "mais simples" + 1 pergunta por conversa ----------
+  const TEXTO_SIMPLES = "Explique de novo de um jeito mais simples e curto.";   // igual ao da função "chat"
+  const MIN_TEXTO_DOC = 150, MAX_PERGUNTA = 500;
+  const zerarLimite = () => { state.limite = { explicado: false, pergunta: false, simples: false }; };
+  const perguntaEsgotada = () => MODO !== "atendente" && state.limite.explicado && state.limite.pergunta;
+  const encerrada = () => perguntaEsgotada() && state.limite.simples;
+  function aplicarLimite() {
+    const publico = MODO !== "atendente", l = state.limite;
+    const semTexto = state.readonly || perguntaEsgotada();
+    const semAnexo = state.readonly || (publico && l.explicado);       // outro documento = nova conversa
+    el.input.disabled = semTexto;
+    el.btnAttach.disabled = semAnexo;
+    const mic = $("btnMic"); if (mic) mic.disabled = semTexto;
+    el.btnSend.disabled = state.busy || semTexto;
+    el.input.placeholder = state.readonly ? "Conversa somente leitura" : PLACEHOLDER_ATUAL();
+    document.body.classList.toggle("sem-simples", publico && l.simples);
+    document.body.classList.toggle("ja-explicado", publico && l.explicado);
+    const fim = $("encerrada");
+    const fechou = encerrada() && !state.readonly;
+    if (fim) fim.hidden = !fechou;
+    document.body.classList.toggle("conversa-encerrada", fechou);
+  }
+  // Descobre o que já foi usado nesta conversa (só conta o que teve resposta)
+  function calcularLimite(msgs) {
+    zerarLimite();
+    let pendente = null;
+    for (const m of msgs) {
+      if (m.role === "assistant") { state.limite.explicado = true; if (pendente) state.limite[pendente] = true; pendente = null; }
+      else if (state.limite.explicado && m.user_id === state.user.id) pendente = m.content === TEXTO_SIMPLES ? "simples" : "pergunta";
+    }
   }
 
   // ---------- util ----------
@@ -289,6 +321,7 @@
   }
   function newConv() {
     setCurrent(null);
+    zerarLimite();
     setReadonly(false);
     limparThumbs();
     state.pending = [];
@@ -303,15 +336,17 @@
   }
   async function openConv(id) {
     setCurrent(id);
+    zerarLimite();
     closeMenu();
     const conv = state.convs.find((c) => c.id === id);
     el.topTitle.textContent = conv ? conv.title : "Conversa";
     renderConvs();
-    const { data, error } = await sb.from("messages").select("id,role,content,attachments").eq("conversation_id", id).order("created_at");
+    const { data, error } = await sb.from("messages").select("id,role,content,attachments,user_id").eq("conversation_id", id).order("created_at");
     if (error) { showBanner("Erro ao carregar mensagens: " + error.message); return; }
     el.messages.innerHTML = "";
     el.welcome.hidden = true;
     for (const m of data) addMessage(m.role, m.content, m.attachments, m.id);
+    calcularLimite(data);
     scrollDown();
     // Conversa de outra pessoa (compartilhada): confere se pode escrever
     if (conv && conv.user_id !== state.user.id) {
@@ -852,10 +887,23 @@
   }
 
   // ---------- envio ----------
-  async function send() {
+  async function send(opcoes) {
+    const acao = opcoes && opcoes.acao === "simples" ? "simples" : undefined;
     if (state.busy || state.readonly) return;
-    const content = el.input.value.trim();
+    const content = acao ? TEXTO_SIMPLES : el.input.value.trim();
     if (!content && !state.pending.length) return;
+    if (MODO !== "atendente") {
+      const l = state.limite;
+      if (!l.explicado && !state.pending.length && content.length < MIN_TEXTO_DOC) {
+        showBanner("Para começar, envie o documento (foto ou arquivo) ou cole aqui o texto dele.");
+        return;
+      }
+      if (l.explicado && !acao) {
+        if (l.pergunta) return;
+        if (content.length > MAX_PERGUNTA) { showBanner(`Sua pergunta deve ter até ${MAX_PERGUNTA} letras.`); return; }
+      }
+      if (acao && (!l.explicado || l.simples)) return;
+    }
     // Primeiro uso (chat público): aviso de privacidade em linguagem simples
     if (window.EntendRecursos && window.EntendRecursos.garantirPrivacidade) {
       if (!(await window.EntendRecursos.garantirPrivacidade())) return;
@@ -916,7 +964,7 @@
 
       addMessage("user", content, attachments);
       Envio.fechar();
-      el.input.value = "";
+      if (!acao) el.input.value = "";
       autoGrow();
       limparThumbs();
       state.pending = [];
@@ -944,7 +992,7 @@
           Authorization: `Bearer ${session.access_token}`,
           apikey: SUPABASE_KEY,
         },
-        body: JSON.stringify({ conversation_id: convId, content, attachments }),
+        body: JSON.stringify({ conversation_id: convId, content, attachments, acao }),
       });
 
       if (!res.ok) {
@@ -990,6 +1038,10 @@
       if (full) {
         const r = separarSugestoes(full);
         finalizarResposta(assistantWrap, r.texto, idResposta, r.sugestoes);
+        if (state.currentId === convId) {
+          const l = state.limite;
+          if (!l.explicado) l.explicado = true; else l[acao ? "simples" : "pergunta"] = true;
+        }
       }
     } catch (err) {
       timersEspera.forEach(clearTimeout);
@@ -999,17 +1051,17 @@
       Envio.fechar();
       EVENTOS_ROLAGEM.forEach((ev) => el.chat.removeEventListener(ev, aoRolar));
       setBusy(false);
-      el.input.focus();
+      aplicarLimite();
+      if (!el.input.disabled) el.input.focus();
     }
   }
 
   // Envia um texto pronto (usado pelos botões de continuação)
-  function enviarTexto(texto) {
-    if (state.busy || state.readonly) return;
-    el.input.value = texto;
-    autoGrow();
-    send();
+  function explicarMaisSimples() {
+    send({ acao: "simples" });
   }
+  const btnOutro = $("btnOutroDoc");
+  if (btnOutro) btnOutro.onclick = () => newConv();
 
   // ---------- menu mobile ----------
   function closeMenu() { el.app.classList.remove("menu-open"); atualizarMenu(); }
@@ -1109,7 +1161,7 @@
 
   // ---------- início ----------
   // API usada pelos módulos extras (atendente.js e codigo.js)
-  window.EntendApp = { MODO, sb, state, el, ICON, esc, showBanner, callFn, initAuth, loadConvs, restaurarConversa, openConv, newConv, send, addFiles, copyButton, renderMd, enviarTexto, autoGrow, MAX_FILES };
+  window.EntendApp = { MODO, sb, state, el, ICON, esc, showBanner, callFn, initAuth, loadConvs, restaurarConversa, openConv, newConv, send, addFiles, copyButton, renderMd, explicarMaisSimples, autoGrow, MAX_FILES };
 
   // No modo atendente, quem inicia é o atendente.js (depois do login).
   if (MODO !== "atendente") {
