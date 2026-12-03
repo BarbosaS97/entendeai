@@ -3,7 +3,7 @@
 // - Imagens: usa a cópia guardada e atualiza em segundo plano.
 // - NUNCA mexe em chamadas de dados (Supabase, funções, IA): essas sempre vão direto para a rede.
 // Para forçar a atualização do cache, aumente a VERSAO.
-const VERSAO = "entendai-v4";
+const VERSAO = "entendai-v5";
 const CACHE = VERSAO;
 
 const PRE_CACHE = [
@@ -17,7 +17,6 @@ const PRE_CACHE = [
   "js/config.js",
   "js/app.js",
   "js/recursos.js",
-  "js/codigo.js",
   "js/atendente.js",
   "js/pwa.js",
   "js/offline.js",

@@ -1,4 +1,4 @@
-// Área do atendente: login, sessão e compartilhamento de conversa por código.
+// Área do atendente: login, sessão, mensagem para o atendido, uso e avaliações.
 // A senha NUNCA é verificada aqui: o navegador só envia nome + senha para a Edge Function
 // atendente-login, que compara com a secret SENHA_SEATE no servidor.
 (() => {
@@ -9,7 +9,6 @@
 
   const telaLogin = $("login"), telaApp = $("app");
   const formLogin = $("formLogin"), loginErro = $("loginErro"), loginBtn = $("loginBtn");
-  const btnComp = $("btnCompartilhar"), dlg = $("dlgCompartilhar"), corpo = $("dlgCompCorpo");
   let timerExpiracao = null;
 
   // ---------- sessão ----------
@@ -65,100 +64,6 @@
     await callFn("atendente-login", { acao: "sair" });
     location.reload();
   };
-
-  // ---------- compartilhar conversa ----------
-  // O botão só aparece com uma conversa aberta
-  document.addEventListener("entend:conversa", (e) => { btnComp.hidden = !e.detail.id; });
-
-  const fmtData = (iso) =>
-    new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-
-  const AVISO_PRIVACIDADE =
-    '<p class="modal-note">Quem tiver este código acessa o conteúdo desta conversa, inclusive os documentos enviados. Entregue o código somente ao atendido, pessoalmente ou por canal seguro.</p>';
-
-  function desenharNaoCompartilhada() {
-    corpo.innerHTML = `
-      <p class="modal-text">Gere um código de 4 números para o atendido abrir esta conversa no EntendAI.</p>
-      <label class="field">
-        <span>Validade do código</span>
-        <select id="compValidade">
-          <option value="24" selected>24 horas</option>
-          <option value="72">3 dias</option>
-          <option value="168">7 dias</option>
-        </select>
-      </label>
-      <label class="check">
-        <input type="checkbox" id="compContinuar" checked>
-        <span>Permitir que o atendido continue a conversa<br><small>Se desmarcado, ele só poderá ler.</small></span>
-      </label>
-      ${AVISO_PRIVACIDADE}
-      <p class="form-error" id="compErro" role="alert" hidden></p>
-      <div class="modal-actions">
-        <button type="button" class="btn btn-secondary" id="compFechar">Cancelar</button>
-        <button type="button" class="btn btn-primary" id="compGerar">Gerar código</button>
-      </div>`;
-    $("compFechar").onclick = () => dlg.close();
-    $("compGerar").onclick = gerar;
-  }
-
-  function desenharCompartilhada(s) {
-    const digitos = s.codigo.split("").map((d) => `<span>${esc(d)}</span>`).join("");
-    corpo.innerHTML = `
-      <p class="modal-text">Informe este código ao atendido. Ele deve usar a opção <strong>Acessar conversa com código</strong> no EntendAI.</p>
-      <div class="code-display" aria-label="Código ${esc(s.codigo.split("").join(" "))}">${digitos}</div>
-      <ul class="meta-list">
-        <li>Novos acessos até <strong>${esc(fmtData(s.expira_em))}</strong></li>
-        <li>Acessos realizados: <strong>${s.acessos}</strong></li>
-        <li>${s.permite_continuar ? "O atendido pode continuar a conversa" : "O atendido só pode ler a conversa"}</li>
-      </ul>
-      ${AVISO_PRIVACIDADE}
-      <p class="form-error" id="compErro" role="alert" hidden></p>
-      <div class="modal-actions">
-        <button type="button" class="btn btn-danger" id="compRevogar">Revogar</button>
-        <button type="button" class="btn btn-secondary" id="compCopiar">Copiar código</button>
-        <button type="button" class="btn btn-secondary" id="compMensagem">Mensagem com o código</button>
-        <button type="button" class="btn btn-primary" id="compFechar">Fechar</button>
-      </div>`;
-    $("compFechar").onclick = () => dlg.close();
-    $("compCopiar").onclick = async (e) => {
-      try { await navigator.clipboard.writeText(s.codigo); e.target.textContent = "Copiado"; setTimeout(() => (e.target.textContent = "Copiar código"), 1500); } catch {}
-    };
-    $("compRevogar").onclick = revogar;
-    $("compMensagem").onclick = () => { dlg.close(); abrirConvidar(); };
-  }
-
-  function erroModal(msg) { const el = $("compErro"); if (el) { el.textContent = msg; el.hidden = !msg; } }
-
-  async function abrirModal() {
-    corpo.innerHTML = '<p class="modal-text">Carregando...</p>';
-    dlg.showModal();
-    const r = await callFn("atendente-compartilhar", { acao: "status", conversa_id: state.currentId });
-    if (!r.ok) { corpo.innerHTML = `<p class="form-error">${esc(r.data.error || "Erro ao carregar.")}</p><div class="modal-actions"><button type="button" class="btn btn-secondary" id="compFechar">Fechar</button></div>`; $("compFechar").onclick = () => dlg.close(); return; }
-    if (r.data.ativo) desenharCompartilhada(r.data); else desenharNaoCompartilhada();
-  }
-
-  async function gerar() {
-    const btn = $("compGerar");
-    btn.disabled = true; btn.textContent = "Gerando...";
-    const r = await callFn("atendente-compartilhar", {
-      acao: "gerar",
-      conversa_id: state.currentId,
-      expira_horas: Number($("compValidade").value),
-      permite_continuar: $("compContinuar").checked,
-    });
-    if (!r.ok) { erroModal(r.data.error || "Não foi possível gerar o código."); btn.disabled = false; btn.textContent = "Gerar código"; return; }
-    desenharCompartilhada(r.data);
-  }
-
-  async function revogar() {
-    if (!confirm("Revogar este compartilhamento? O código deixa de funcionar e quem já acessou perde o acesso à conversa.")) return;
-    const r = await callFn("atendente-compartilhar", { acao: "revogar", conversa_id: state.currentId });
-    if (!r.ok) { erroModal(r.data.error || "Não foi possível revogar."); return; }
-    desenharNaoCompartilhada();
-  }
-
-  btnComp.onclick = abrirModal;
-  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
 
   // ---------- início ----------
   (async () => {
@@ -251,18 +156,13 @@
   // ---------- mensagem padrão para o atendido (link + QR code) ----------
   const dlgConv = $("dlgConvidar");
   const linkSistema = () => new URL("./", location.href).href;     // página do atendido (raiz do site)
-  const msgPadrao = (link, cod) =>
+  const msgPadrao = (link) =>
     "Olá! Aqui é do atendimento da Justiça Federal no Distrito Federal.\n\n" +
     "Para ajudar você a entender os documentos do seu processo em linguagem simples, use o EntendAI:\n" +
     link + "\n\n" +
-    "Você pode abrir o link ou ler o QR code com a câmera do celular. " +
-    (cod
-      ? "Preparei uma conversa para você. Ao abrir o EntendAI, toque em \"Digitar o código\" e informe estes 4 números:\n\n" +
-        "CÓDIGO: " + cod.codigo + "\n(válido até " + fmtData(cod.expira_em) + ")\n\n"
-      : "Lá, é só enviar uma foto, um PDF ou o texto do documento que o sistema explica.\n\nSe eu passar um código de 4 números, toque em \"Digitar o código\" para abrir a conversa que preparei para você.\n\n") +
-    "O EntendAI é informativo e não substitui a orientação de advogado(a) ou da Defensoria Pública.\n\n" +
-    "Dúvidas: (61) 3221-6600 ou (61) 3221-6601 · seate.df@trf1.jus.br";
-  let convCod = null;   // código ativo da conversa aberta: { codigo, expira_em }
+    "Você pode abrir o link ou ler o QR code com a câmera do celular. Lá, é só enviar uma foto, um PDF ou o texto do documento que o sistema explica.\n\n" +
+    "O EntendAI é informativo e não substitui a orientação de advogado(a).\n\n" +
+    "Se a dúvida persistir, fale com a SEATE: (61) 3221-6600 ou (61) 3221-6601 · seate.df@trf1.jus.br";
   let avisoTimer = null;
   function avisoConv(t) {
     const el = $("convAviso");
@@ -296,39 +196,13 @@
   }
   let qrPronto = null;   // imagem do QR já gerada (a cópia precisa começar logo no clique)
   const qrBlob = () => new Promise((res) => $("convQr").toBlob(res, "image/png"));
-  function atualizarMsgConv(usarCodigo) {
-    $("convMsg").value = msgPadrao(linkSistema(), usarCodigo ? convCod : null);
-  }
-  function desenharCodConv() {
-    const box = $("convCod");
-    if (!state.currentId) { box.hidden = true; return; }
-    box.hidden = false;
-    if (convCod) {
-      box.innerHTML = `<label class="check"><input type="checkbox" id="convUsaCod" checked>
-        <span>Incluir o código desta conversa: <strong class="conv-cod-n">${esc(convCod.codigo)}</strong>
-        <small>(vale até ${esc(fmtData(convCod.expira_em))})</small></span></label>`;
-      $("convUsaCod").onchange = (e) => atualizarMsgConv(e.target.checked);
-    } else {
-      box.innerHTML = `<span class="conv-cod-txt">Esta conversa ainda não tem código para o atendido.</span>
-        <button type="button" class="btn btn-secondary btn-sm" id="convGerarCod">Gerar código desta conversa</button>`;
-      $("convGerarCod").onclick = () => { dlgConv.close(); abrirModal(); };
-    }
-  }
-  async function abrirConvidar() {
+  function abrirConvidar() {
     const link = linkSistema();
-    convCod = null;
     $("convLink").textContent = link;
     $("convAviso").textContent = "";
-    $("convCod").hidden = true;
     try { desenharQr(link); qrPronto = null; qrBlob().then((b) => { qrPronto = b; }); } catch (e) { console.error(e); }
-    atualizarMsgConv(false);
+    $("convMsg").value = msgPadrao(link);
     dlgConv.showModal();
-    if (state.currentId) {
-      const r = await callFn("atendente-compartilhar", { acao: "status", conversa_id: state.currentId });
-      if (r.ok && r.data.ativo && r.data.codigo) convCod = { codigo: r.data.codigo, expira_em: r.data.expira_em };
-      desenharCodConv();
-      if (convCod) atualizarMsgConv(true);
-    }
   }
   $("btnConvidar").onclick = abrirConvidar;
   $("btnConvFechar").onclick = () => dlgConv.close();

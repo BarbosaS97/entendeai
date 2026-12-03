@@ -1202,7 +1202,7 @@
   });
 
   // ---------- início ----------
-  // API usada pelos módulos extras (atendente.js e codigo.js)
+  // API usada pelos módulos extras (recursos.js e atendente.js)
   window.EntendApp = { MODO, sb, state, el, ICON, esc, showBanner, callFn, initAuth, loadConvs, restaurarConversa, openConv, newConv, send, addFiles, copyButton, renderMd, explicarMaisSimples, autoGrow, MAX_FILES };
 
   // No modo atendente, quem inicia é o atendente.js (depois do login).

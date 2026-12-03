@@ -105,10 +105,6 @@
         <div class="topbar-actions">
           <button type="button" class="btn btn-secondary btn-sm topbar-novo" id="btnNovoTopo" hidden title="Começar uma nova conversa"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg><span>Nova conversa</span></button>
           <button type="button" class="tema-btn" id="btnTema" aria-label="Mudar para o tema escuro" title="Mudar para o tema escuro" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 11.5A6.5 6.5 0 018.5 3.5a6.5 6.5 0 108 8z"/></svg><span class="tema-txt">Tema escuro</span></button><div class="tam-texto" role="group" aria-label="Tamanho das letras"><span class="tam-rotulo">Letras</span><button type="button" id="btnMenos" aria-label="Diminuir o tamanho das letras" title="Letras menores">A<span>&minus;</span></button><button type="button" id="btnMais" aria-label="Aumentar o tamanho das letras" title="Letras maiores">A<span>+</span></button></div>
-          <button type="button" class="btn btn-secondary btn-sm" id="btnCompartilhar" hidden>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="10" r="2"/><circle cx="15" cy="5" r="2"/><circle cx="15" cy="15" r="2"/><path d="M6.8 9l6.4-3M6.8 11l6.4 3"/></svg>
-            Compartilhar conversa
-          </button>
         </div>
       </header>
 
@@ -118,7 +114,7 @@
         <div class="welcome" id="welcome">
           <p class="eyebrow">Atendimento interno</p>
           <h2>Anexe o documento do atendido para começar.</h2>
-          <p class="lead">Envie um PDF, foto, Word ou texto, ou cole o conteúdo na caixa abaixo. Depois, use <strong>Compartilhar conversa</strong> para gerar um código de 4 números que o atendido digita no EntendAI para ler a explicação.</p>
+          <p class="lead">Envie um PDF, foto, Word ou texto, ou cole o conteúdo na caixa abaixo.</p>
           <section class="bloco-envio bloco-solo" aria-label="Enviar documento">
             <div class="acoes" role="group" aria-label="Escolha como enviar">
               <button type="button" class="acao" id="btnFoto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>Tirar foto</span></button>
@@ -145,25 +141,16 @@
             <span class="send-txt">Enviar</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 2.5L10.5 13.5M21.5 2.5l-6.8 19-4.2-8.2-8.2-4.2z"/></svg>
           </button>
         </form>
-        <p class="disclaimer"><span class="d-full">Uso interno. As conversas registram o nome do atendente. Conversas compartilhadas por código ficam acessíveis a quem tiver o código.</span><span class="d-short">Uso interno. As conversas registram o atendente.</span></p>
+        <p class="disclaimer"><span class="d-full">Uso interno. As conversas registram o nome do atendente.</span><span class="d-short">Uso interno. As conversas registram o atendente.</span></p>
       </footer>
     </main>
   </div>
-
-  <!-- Janela do compartilhamento -->
-  <dialog class="modal" id="dlgCompartilhar" aria-labelledby="dlgCompTitulo">
-    <div class="modal-body">
-      <h2 id="dlgCompTitulo">Compartilhar conversa</h2>
-      <div id="dlgCompCorpo"></div>
-    </div>
-  </dialog>
 
   <!-- Mensagem padrão para o atendido (link + QR code) -->
   <dialog class="modal modal-aval" id="dlgConvidar" aria-labelledby="dlgConvTitulo">
     <div class="modal-body">
       <h2 id="dlgConvTitulo">Mensagem para o atendido</h2>
       <p class="modal-text uso-nota">Copie a mensagem e o QR code e envie por e-mail ou WhatsApp. Você pode editar o texto antes de copiar.</p>
-      <div class="conv-cod" id="convCod" hidden></div>
       <div class="conv-grade">
         <div class="conv-qr">
           <canvas id="convQr" width="240" height="240" aria-label="QR code do EntendAI"></canvas>

@@ -32,10 +32,6 @@
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
         Nova conversa
       </button>
-      <button class="side-link" id="btnCodigo" type="button">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="5" width="14" height="10" rx="2"/><path d="M6.5 9h.01M10 9h.01M13.5 9h.01M6.5 12h7"/></svg>
-        Acessar conversa com código
-      </button>
       <nav class="conv-list" id="convList" aria-label="Histórico de conversas"></nav>
       <div class="side-extra" id="sideExtra">
         <button class="side-link" id="btnInstalar" type="button" hidden>
@@ -56,7 +52,7 @@
       </div>
       <p class="side-foot">
         <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 016 0V9"/></svg>
-        <span>Suas conversas ficam acessíveis apenas a você. Conversas compartilhadas por código ficam acessíveis a quem tiver o código.</span>
+        <span>Suas conversas ficam acessíveis apenas a você.</span>
       </p>
       </div>
       <button type="button" class="side-mais" id="btnSideMais" aria-expanded="false" aria-controls="sideExtra">
@@ -115,17 +111,6 @@
               </li>
             </ol>
           </section>
-          <div class="ou-divisor" role="separator"><span>ou</span></div>
-          <section class="bloco-codigo" aria-label="Acessar conversa com código">
-            <div class="codigo-texto">
-              <b>Recebeu um código do atendimento?</b>
-              <small>Digite os 4 números que o atendente passou para abrir a conversa preparada para você.</small>
-            </div>
-            <button type="button" class="btn btn-secondary codigo-btn" id="btnCodigoWelcome">
-              <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="5" width="14" height="10" rx="2"/><path d="M6.5 9h.01M10 9h.01M13.5 9h.01M6.5 12h7"/></svg>
-              Digitar o código
-            </button>
-          </section>
           <p class="contato-inline">Dúvidas? Fale com o atendimento:
             <a href="tel:+556132216600">(61) 3221-6600</a> · <a href="tel:+556132216601">3221-6601</a> · <a href="mailto:seate.df@trf1.jus.br">seate.df@trf1.jus.br</a></p>
           </div>
@@ -158,21 +143,6 @@
     </main>
   </div>
 
-  <dialog class="modal" id="dlgCodigo" aria-labelledby="dlgCodigoTitulo">
-    <form class="modal-body" id="formCodigo" autocomplete="off">
-      <h2 id="dlgCodigoTitulo">Acessar conversa com código</h2>
-      <p class="modal-text">Digite o código de 4 números que você recebeu do atendimento.</p>
-      <label class="sr-only" for="inputCodigo">Código de 4 números</label>
-      <input class="code-input" id="inputCodigo" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="0000" autocomplete="off" required>
-      <p class="form-error" id="erroCodigo" role="alert" hidden></p>
-      <p class="modal-note">Quem tem o código acessa o conteúdo da conversa, inclusive os documentos enviados. Não compartilhe o código com outras pessoas.</p>
-      <div class="modal-actions">
-        <button type="button" class="btn btn-secondary" id="btnCodigoCancelar">Cancelar</button>
-        <button type="submit" class="btn btn-primary" id="btnCodigoOk" disabled>Acessar</button>
-      </div>
-    </form>
-  </dialog>
-
   <dialog class="modal" id="dlgInstalar" aria-labelledby="dlgInstalarTitulo">
     <div class="modal-body">
       <h2 id="dlgInstalarTitulo">Instalar o EntendAI</h2>
@@ -203,7 +173,7 @@
     <div class="modal-body">
       <h2 id="dlgPrivTitulo">Antes de começar</h2>
       <ul class="lista-simples">
-        <li>Sua conversa e os documentos que você enviar ficam guardados para você voltar depois. Só você vê, a menos que você passe um código a alguém.</li>
+        <li>Sua conversa e os documentos que você enviar ficam guardados para você voltar depois. Só você vê.</li>
         <li>Evite enviar senhas, dados de cartão ou documentos que não sejam do seu processo.</li>
         <li>O EntendAI explica em linguagem simples, mas não substitui advogado(a).</li>
         <li>Se usar o microfone, o navegador pode enviar o áudio ao fabricante para transformar sua voz em texto.</li>
@@ -293,6 +263,5 @@
   <script src="js/app.js"></script>
   <script src="js/recursos.js"></script>
   <script src="js/pwa.js"></script>
-  <script src="js/codigo.js"></script>
 </body>
 </html>
